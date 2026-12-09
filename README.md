@@ -1,153 +1,150 @@
 # GitHub Review Agent 🤖
 
-> Agent IA de Revue de Code Automatique pour les Pull Requests GitHub
-> Développé par **Nour Faker** — Stage Été 2026 — Smartovate LTD
+**An AI agent that reviews GitHub pull requests automatically.** Open a PR, and within seconds it leaves inline comments on the changed lines, each tagged by severity: 🔴 critical, 🟠 warning or 💡 info.
 
-[![CI](https://github.com/Nour-Faker/github-review-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/Nour-Faker/github-review-agent/actions)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.111+-009688?style=flat&logo=fastapi)](https://fastapi.tiangolo.com)
-[![Python](https://img.shields.io/badge/Python-3.10-3776AB?style=flat&logo=python)](https://python.org)
-[![Azure](https://img.shields.io/badge/Azure-App%20Service-0078D4?style=flat&logo=microsoft-azure)](https://azure.microsoft.com)
-[![Docker](https://img.shields.io/badge/Docker-Containerized-2496ED?style=flat&logo=docker)](https://docker.com)
+[![CI](https://github.com/Nour-Faker/github-review-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/Nour-Faker/github-review-agent/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![Azure OpenAI](https://img.shields.io/badge/Azure%20OpenAI-GPT--5--mini-0078D4?logo=microsoftazure&logoColor=white)
+![React](https://img.shields.io/badge/React-dashboard-61DAFB?logo=react&logoColor=black)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
 
-**Live:** http://github-review-agent-nour.azurewebsites.net
+Built during my summer 2026 internship at **Smartovate LTD**.
+
+![Review history in the dashboard](docs/reviews.png)
 
 ---
 
 ## What it does
 
-- Listens for GitHub webhook events (PR opened, synchronized)
-- Extracts diff hunks from the PR
-- Sends each hunk to Azure OpenAI GPT-5-mini for analysis
-- Posts inline comments with severity labels: 🔴 Critical · 🟠 Warning · 💡 Info
-- Responds to `@ai-reviewer` mentions with contextual answers
-- Tracks all reviews in PostgreSQL with critical/warning counters
-- Exposes a React dashboard with real-time metrics
+- **Reviews every PR on its own.** A GitHub webhook fires when a PR is opened or updated. The agent fetches the diff, splits it by file and sends each part to the LLM in parallel.
+- **Comments where the problem is.** Findings are posted as one GitHub review with inline comments on the exact lines, each labelled with a severity and a category (bug, security, performance, style).
+- **Answers questions.** Write `@ai-reviewer why is this function slow?` in a PR comment and the agent replies using the PR's diff as context.
+- **Keeps a history.** Every review is stored in PostgreSQL with its critical and warning counts, and shown in a React dashboard.
 
----
+> Review comments are currently written in French (the prompts are in `app/llm_analyzer.py` and `app/webhook.py`).
 
-## Architecture
+## How it works
 
-GitHub Webhook → FastAPI → DiffExtractor → LLMAnalyzer (Azure OpenAI)
-↓
-GitHubCommenter ← AnalysisResult (severity + category)
-↓
-PostgreSQL (reviews table)
-↓
-React Dashboard (/api/metrics, /api/reviews)
+```mermaid
+flowchart LR
+    GH[GitHub PR opened / updated] -->|signed webhook| API[FastAPI /webhook]
+    API --> V{HMAC check,<br/>bot filter,<br/>rate limit}
+    V --> D[DiffExtractor<br/>fetch + split diff]
+    D --> L[LLMAnalyzer<br/>Azure OpenAI, JSON output]
+    L --> C[GitHubCommenter<br/>inline review]
+    C --> GH
+    L --> DB[(PostgreSQL)]
+    DB --> UI[React dashboard]
+```
 
+1. **Webhook:** FastAPI checks the `X-Hub-Signature-256` HMAC signature, ignores bots (so it never answers itself) and limits each user to 10 events an hour. It replies `202 Accepted` at once and works in the background.
+2. **Diff:** the PR diff is fetched from the GitHub API and split into hunks, keeping each hunk's position so comments land on the right line. PRs over a size limit (configurable from the dashboard) are skipped with a note.
+3. **Analysis:** each hunk goes to GPT-5-mini with a prompt that asks for strict JSON: `comment`, `severity`, `category`, `confidence`. Rate-limit errors are retried with exponential backoff.
+4. **Comments:** only critical and warning findings are posted, as a single GitHub review. If inline posting fails, the agent falls back to one summary comment.
+5. **History:** results are saved to PostgreSQL, shown in the dashboard and broadcast as events on a WebSocket (`/ws/reviews`).
 
----
+## Screenshots
 
-## Stack
+| Dashboard | Analytics |
+|---|---|
+| ![Dashboard](docs/dashboard.png) | ![Analytics](docs/analytics.png) |
+
+## Tech stack
 
 | Layer | Technology |
 |---|---|
-| Backend | FastAPI, Python 3.10 |
-| Database | PostgreSQL + psycopg2 |
-| LLM | Azure OpenAI GPT-5-mini |
-| Auth | JWT (python-jose) |
-| Security | HMAC-SHA256 webhook verification |
+| Backend | Python 3.11, FastAPI, httpx, asyncio |
+| AI | Azure OpenAI (GPT-5-mini), or OpenAI via `LLM_PROVIDER` |
+| Database | PostgreSQL |
+| Security | HMAC-SHA256 webhook verification, JWT login, rate limiting (slowapi) |
 | Frontend | React, Recharts, Axios |
-| Deployment | Docker, Azure App Service (Sweden Central) |
-| CI | GitHub Actions (pytest, 38 tests) |
+| DevOps | Docker, Azure, GitHub Actions CI (38 tests) |
 
----
+## Run it locally
 
-## Features
-
-| Feature | Ticket | Description |
-|---|---|---|
-| Webhook receiver | NF-3 | FastAPI + HMAC-SHA256 verification |
-| Diff extraction | NF-5 | Parse hunks via GitHub API |
-| LLM analysis | NF-6 | Azure OpenAI GPT-5-mini, structured JSON output |
-| Inline comments | NF-8 | Severity-tagged PR comments |
-| @ai-reviewer | NF-9 | Mention handler with diff context |
-| Rate limiting | NF-13 | Exponential backoff retry |
-| Bot loop prevention | NF-15 | Bot sender detection |
-| Structured output | NF-38 | ReviewComment dataclass with severity/category/confidence |
-| Split counters | NF-39 | critical_count + warning_count in DB |
-| CI pipeline | NF-42 | GitHub Actions, 38 tests |
-| Severity emoji | NF-43 | 🔴/🟠/💡 prefix on every comment |
-
----
-
-## Local setup
+**Backend**
 
 ```bash
 git clone https://github.com/Nour-Faker/github-review-agent
 cd github-review-agent
 python -m venv venv
-venv\Scripts\activate
+source venv/bin/activate        # Windows: venv\Scripts\activate
 pip install -r requirements-dev.txt
-cp .env.example .env
+cp .env.example .env            # then fill in your values
 uvicorn app.main:app --reload
 ```
 
----
+**Dashboard**
 
-## Environment variables
+```bash
+cd dashboard
+npm install
+npm start                       # http://localhost:3000
+```
 
-| Variable | Description |
+**Connect a repo:** in your repo's *Settings → Webhooks*, add `https://<your-server>/webhook`, content type `application/json`, the same secret as `GITHUB_WEBHOOK_SECRET`, and the *Pull requests* and *Issue comments* events. For local testing, expose port 8000 with a tunnel such as ngrok.
+
+**Docker**
+
+```bash
+docker build -t github-review-agent .
+docker run -p 8000:8000 --env-file .env github-review-agent
+```
+
+## Configuration
+
+All settings come from environment variables. See [`.env.example`](.env.example).
+
+| Variable | Purpose |
 |---|---|
-| `GITHUB_WEBHOOK_SECRET` | GitHub webhook secret |
-| `GITHUB_TOKEN` | GitHub Personal Access Token |
-| `AZURE_OPENAI_ENDPOINT` | Azure OpenAI resource endpoint |
-| `AZURE_OPENAI_KEY` | Azure OpenAI API key |
-| `AZURE_OPENAI_DEPLOYMENT` | Deployment name (e.g. gpt-5-mini) |
+| `GITHUB_TOKEN` | Token used to read diffs and post comments |
+| `GITHUB_WEBHOOK_SECRET` | Secret shared with the GitHub webhook |
+| `LLM_PROVIDER` | `azure` (default) or `openai` |
+| `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_KEY`, `AZURE_OPENAI_DEPLOYMENT` | Azure OpenAI settings |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | OpenAI settings, if `LLM_PROVIDER=openai` |
 | `DATABASE_URL` | PostgreSQL connection string |
-| `ALLOWED_ORIGINS` | CORS origins (comma-separated) |
-| `ADMIN_USERNAME` / `ADMIN_PASSWORD_HASH` | Dashboard login (bcrypt hash); login is disabled if unset |
-| `JWT_SECRET_KEY` | Secret for JWT signing |
-| `LLM_PROVIDER` | `azure` or `openai` |
+| `JWT_SECRET_KEY` | Signs dashboard login tokens |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` | Dashboard login (bcrypt hash). Login is off if unset |
+| `ALLOWED_ORIGINS` | CORS origins, comma-separated |
 
----
+## API
 
-## API endpoints
-
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/webhook` | GitHub webhook receiver |
-| GET | `/health` | Health check + dependency status |
-| GET | `/api/metrics` | Total PRs, bugs, critical/warning counts |
-| GET | `/api/reviews` | Review history from DB |
-| GET | `/api/repos` | List GitHub repos |
-| POST | `/api/trigger/{owner}/{repo}/{pr}` | Manually trigger a review |
-| POST | `/api/summarize/{owner}/{repo}/{pr}` | AI summary of a PR |
-
----
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| POST | `/webhook` | HMAC | GitHub webhook receiver |
+| GET | `/health` | – | Health check with database and LLM status |
+| POST | `/auth/login` | – | Get a dashboard token |
+| GET | `/api/metrics` | JWT | PR, bug, critical and warning counts |
+| GET | `/api/reviews` | JWT | Review history |
+| GET | `/api/repos` | JWT | Repositories the token can see |
+| POST | `/api/trigger/{owner}/{repo}/{pr}` | JWT | Run a review by hand |
+| POST | `/api/summarize/{owner}/{repo}/{pr}` | JWT | AI summary of a PR |
+| GET/PATCH | `/api/settings` | JWT | Read or change the PR size limit |
+| WS | `/ws/reviews` | – | Live review events |
 
 ## Tests
 
 ```bash
 pytest -v
-# 38 tests — DiffExtractor, webhook, process, integration
 ```
 
----
+38 tests cover diff parsing, webhook signature checks, the full review pipeline (with GitHub and the LLM mocked) and API authentication. They run on every push with GitHub Actions.
 
-## Deployment
+## How the project was run
 
-```bash
-docker build -t github-review-agent .
-az webapp deploy --resource-group nour --name github-review-agent-nour
-```
+Four two-week sprints, July to August 2026, tracked as tickets:
 
----
-
-## Sprints
-
-| Sprint | Période | Tickets |
+| Sprint | Dates | Delivered |
 |---|---|---|
-| Sprint 1 | 1–14 Juil 2026 | NF-2, NF-3 — Webhook receiver |
-| Sprint 2 | 15–28 Juil 2026 | NF-5, NF-6, NF-13 — Diff + LLM |
-| Sprint 3 | 29 Juil–11 Août 2026 | NF-8, NF-9, NF-14, NF-15 — Commenter |
-| Sprint 4 | 12–25 Août 2026 | NF-11, NF-38 à NF-45 — Deploy + quality |
-
----
+| 1 | 1–14 July | Webhook receiver with signature check |
+| 2 | 15–28 July | Diff extraction, LLM analysis, retry on rate limits |
+| 3 | 29 July – 11 Aug | Inline comments, `@ai-reviewer` mentions, bot-loop prevention |
+| 4 | 12–25 Aug | Severity levels, structured output, dashboard, Docker, Azure, CI |
 
 ## Author
 
-**Nour Faker** — 1ère année Génie Informatique, ENICarthage
-Stage Été 2026 — Smartovate LTD
-Supervisor: M. Abdelkhalek Bakkari, CEO & Founder
-GitHub: [@Nour-Faker](https://github.com/Nour-Faker)
+**Nour Faker**: computer engineering student at ENICarthage.
+Summer 2026 internship at Smartovate LTD, supervised by Abdelkhalek Bakkari (CEO & Founder).
+
+[GitHub @Nour-Faker](https://github.com/Nour-Faker)

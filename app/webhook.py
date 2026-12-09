@@ -163,7 +163,7 @@ Sois concis et professionnel. Reponds en francais."""
         logger.info(f"PR #{pr_number} - traitement termine")
 
         try:
-            from app.main import manager
+            from app.routers.ws import manager
             asyncio.create_task(manager.broadcast({
                 "event": "review_completed",
                 "pr_number": pr_number,
