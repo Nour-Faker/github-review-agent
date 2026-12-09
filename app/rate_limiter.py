@@ -7,16 +7,16 @@ class RateLimiter:
     """RateLimiter — diagramme Classes."""
 
     def __init__(self):
-        # Dictionnaire : sender -> liste des timestamps
+        # sender -> list of request timestamps
         self.requests = defaultdict(list)
-        # Maximum 10 requêtes par heure par sender
+        # At most 10 requests per hour per sender
         self.max_requests = 10
-        self.window = 3600  # 1 heure en secondes
+        self.window = 3600  # 1 hour in seconds
 
     def check_quota(self, sender: str) -> bool:
-        """Vérifie si le sender n'a pas dépassé son quota."""
+        """Return True if the sender is still under their quota."""
         now = time.time()
-        # Garder seulement les requêtes dans la fenêtre
+        # Keep only requests inside the window
         self.requests[sender] = [
             t for t in self.requests[sender]
             if now - t < self.window
@@ -27,6 +27,6 @@ class RateLimiter:
         return True
 
     def check_and_wait_retry(self) -> None:
-        """Attend avant de retry si quota LLM dépassé — NF-13."""
-        logger.warning("RateLimiter — attente avant retry LLM")
+        """Wait before retrying when the LLM rate limit is hit (NF-13)."""
+        logger.warning("RateLimiter - waiting before LLM retry")
         time.sleep(2)

@@ -45,36 +45,36 @@ class LLMAnalyzer:
         return response.choices[0].message.content or ""
 
     def analyze_hunk(self, hunk: DiffHunk) -> AnalysisResult:
-        prompt = f"""Tu es un expert en revue de code. Analyse ce bloc de code et retourne UNIQUEMENT un objet JSON, sans markdown, sans explication.
+        prompt = f"""You are an expert code reviewer. Analyze this code block and return ONLY a JSON object, with no markdown and no explanation.
 
-Format JSON attendu :
+Expected JSON format:
 {{
-  "comment": "Explication claire du problème en français",
+  "comment": "Clear explanation of the problem, in English",
   "severity": "critical|warning|info",
   "category": "bug|security|performance|style",
   "confidence": 0.0
 }}
 
-Règles de sévérité :
-- critical : bug, faille de sécurité, exception non gérée, crash potentiel
-- warning : anti-pattern, risque aux limites, mauvaise pratique fréquente
-- info : style, nommage, refactoring mineur
+Severity rules:
+- critical: bug, security flaw, unhandled exception, possible crash
+- warning: anti-pattern, edge-case risk, common bad practice
+- info: style, naming, minor refactoring
 
-Si aucun problème : {{"comment": "Aucun problème détecté.", "severity": "info", "category": "style", "confidence": 1.0}}
+If there is no problem: {{"comment": "No issues found.", "severity": "info", "category": "style", "confidence": 1.0}}
 
-Fichier : {hunk.file}
-Lignes : {hunk.lines}
-Modifications :
+File: {hunk.file}
+Lines: {hunk.lines}
+Changes:
 {hunk.content}"""
         try:
             return self._call_with_retry(prompt)
         except Exception as e:
             logger.error(f"LLMAnalyzer — erreur {hunk.file}: {e}")
-            return AnalysisResult(comment=f"Erreur analyse {hunk.file}.", is_valid=False)
+            return AnalysisResult(comment=f"Analysis failed for {hunk.file}.", is_valid=False)
 
     def _call_with_retry(self, prompt: str, max_retries: int = 3) -> AnalysisResult:
         messages = [
-            {"role": "system", "content": "Tu es un expert en revue de code. Réponds UNIQUEMENT en JSON valide, sans markdown."},
+            {"role": "system", "content": "You are an expert code reviewer. Reply ONLY with valid JSON, no markdown. Write all text in English."},
             {"role": "user", "content": prompt}
         ]
         for attempt in range(max_retries):
@@ -84,7 +84,7 @@ Modifications :
                     data = json.loads(raw)
                     severity = data.get("severity", "info")
                     return AnalysisResult(
-                        comment=data.get("comment", "Aucun problème détecté."),
+                        comment=data.get("comment", "No issues found."),
                         severity=severity,
                         category=data.get("category", "style"),
                         confidence=float(data.get("confidence", 0.5)),
@@ -105,17 +105,17 @@ Modifications :
                     time.sleep(2 ** attempt)
                 else:
                     raise e
-        return AnalysisResult(comment="Analyse impossible.", is_valid=False, severity="info")
+        return AnalysisResult(comment="Analysis unavailable.", is_valid=False, severity="info")
 
     def analyze(self, context: str) -> str:
         messages = [
-            {"role": "system", "content": "Tu es un expert en revue de code. Réponds en français."},
+            {"role": "system", "content": "You are an expert code reviewer. Always reply in English."},
             {"role": "user", "content": context}
         ]
         try:
             content = self._create_completion(messages, 500)
             logger.info(f"LLMAnalyzer — content: {repr(content)}")
-            return content if content.strip() else "Aucun problème détecté."
+            return content if content.strip() else "No issues found."
         except Exception as e:
             logger.error(f"LLMAnalyzer — erreur: {e}")
-            return f"Erreur analyse : {str(e)}"
+            return f"Analysis error: {str(e)}"

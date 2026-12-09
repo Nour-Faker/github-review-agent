@@ -107,22 +107,22 @@ async def summarize_pr(request: Request, owner: str, repo: str, pr_number: int):
     try:
         diff = await extractor.fetch_diff(f"{owner}/{repo}", pr_number)
     except Exception as e:
-        raise HTTPException(status_code=502, detail=f"Impossible de recuperer le diff: {e}")
+        raise HTTPException(status_code=502, detail=f"Could not fetch diff: {e}")
     if extractor.is_oversized(diff):
-        raise HTTPException(status_code=413, detail="PR trop grande pour etre resumee.")
+        raise HTTPException(status_code=413, detail="PR is too large to summarize.")
     hunks = extractor.parse_hunks(diff)
     if not hunks:
-        return {"summary": "Aucune modification detectee dans cette PR."}
-    context = f"Voici les modifications de la PR #{pr_number} sur {owner}/{repo}:\n\n"
+        return {"summary": "No code changes found in this PR."}
+    context = f"Here are the changes in PR #{pr_number} on {owner}/{repo}:\n\n"
     for hunk in hunks[:10]:
         context += f"### {hunk.file}\n{hunk.content[:500]}\n\n"
     context += """
-Genere un resume structure en francais avec :
-1. Objectif — ce que fait cette PR en une phrase
-2. Fichiers modifies — liste des fichiers cles
-3. Points positifs — bonnes pratiques observees
-4. Risques — bugs potentiels ou points d attention
-5. Verdict — APPROUVER / DEMANDER DES MODIFICATIONS
+Write a structured summary in English with:
+1. Goal: what this PR does, in one sentence
+2. Files changed: the key files
+3. Strengths: good practices you noticed
+4. Risks: possible bugs or points to watch
+5. Verdict: APPROVE / REQUEST CHANGES
 """
     summary = analyzer.analyze(context)
     return {"pr": f"{owner}/{repo}#{pr_number}", "files_analysed": len(hunks), "summary": summary}

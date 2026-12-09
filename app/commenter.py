@@ -51,7 +51,7 @@ class GitHubCommenter:
 
         for hunk, result in results:
             if not self.validator.validate(result):
-                logger.warning(f"CommentValidator - commentaire invalide sur {hunk.file} ignore")
+                logger.warning(f"CommentValidator - invalid comment on {hunk.file}, skipped")
                 continue
 
             body = self._format_comment(hunk, result)
@@ -68,7 +68,7 @@ class GitHubCommenter:
         if comments:
             review_body = {
                 "commit_id": commit_sha,
-                "body": "## 🤖 GitHub Review Agent\nRevue automatique generee par l'agent IA.",
+                "body": "## 🤖 GitHub Review Agent\nAutomated review by the AI agent.",
                 "event": "COMMENT",
                 "comments": comments
             }
@@ -77,7 +77,7 @@ class GitHubCommenter:
                 response = await client.post(url, headers=self.headers, json=review_body)
 
             if response.status_code in [200, 201]:
-                logger.info(f"GitHubCommenter - review publiee {len(comments)} commentaires inline")
+                logger.info(f"GitHubCommenter - review posted with {len(comments)} inline comments")
             else:
                 logger.error(f"GitHubCommenter - erreur review {response.status_code}: {response.text}")
                 fallback_comments = [c["body"] for c in comments] + fallback_comments
@@ -88,7 +88,7 @@ class GitHubCommenter:
 
         if not comments and not fallback_comments:
             await self.post_single_comment(
-                body="🤖 **GitHub Review Agent**\n\n✅ Aucun probleme detecte dans cette PR.",
+                body="🤖 **GitHub Review Agent**\n\n✅ No issues found in this PR.",
                 pr_id=str(pr_number),
                 repo=repo
             )
@@ -98,6 +98,6 @@ class GitHubCommenter:
         async with httpx.AsyncClient() as client:
             response = await client.post(url, headers=self.headers, json={"body": body})
         if response.status_code == 201:
-            logger.info(f"GitHubCommenter - commentaire global poste sur PR #{pr_id}")
+            logger.info(f"GitHubCommenter - summary comment posted on PR #{pr_id}")
         else:
-            logger.error(f"GitHubCommenter - erreur commentaire {response.status_code}: {response.text}")
+            logger.error(f"GitHubCommenter - comment error {response.status_code}: {response.text}")

@@ -22,8 +22,6 @@ Built during my summer 2026 internship at **Smartovate LTD**.
 - **Answers questions.** Write `@ai-reviewer why is this function slow?` in a PR comment and the agent replies using the PR's diff as context.
 - **Keeps a history.** Every review is stored in PostgreSQL with its critical and warning counts, and shown in a React dashboard.
 
-> Review comments are currently written in French (the prompts are in `app/llm_analyzer.py` and `app/webhook.py`).
-
 ## How it works
 
 ```mermaid

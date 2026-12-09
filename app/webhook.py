@@ -26,12 +26,12 @@ class WebhookHandler:
 
     async def handle_webhook(self, payload: dict, event: str) -> None:
         if self.is_bot_sender(payload):
-            logger.info("WebhookHandler - bot detecte ignore")
+            logger.info("WebhookHandler - bot sender ignored")
             return
 
         sender = payload.get("sender", {}).get("login", "unknown")
         if not self.limiter.check_quota(sender):
-            logger.info("WebhookHandler - quota depasse ignore")
+            logger.info("WebhookHandler - quota exceeded, ignored")
             return
 
         if event == "pull_request":
@@ -60,39 +60,39 @@ class WebhookHandler:
         if self.is_bot_sender(payload):
             return
 
-        logger.info(f"NF-9 - mention @ai-reviewer detectee sur PR #{pr_number}")
+        logger.info(f"NF-9 - @ai-reviewer mention on PR #{pr_number}")
 
         question = comment_body.replace("@ai-reviewer", "").strip()
 
         try:
             diff = await self.extractor.fetch_diff(repo, pr_number)
         except Exception as e:
-            logger.error(f"NF-9 - impossible de recuperer le diff: {e}")
+            logger.error(f"NF-9 - could not fetch diff: {e}")
             diff = ""
 
         if not diff or self.extractor.is_oversized(diff):
-            diff_context = "(diff non disponible ou trop volumineux)"
+            diff_context = "(diff unavailable or too large)"
         else:
             diff_context = diff[:3000]
 
-        context = f"""Tu es un expert en revue de code.
+        context = f"""You are an expert code reviewer.
 
-Un developpeur pose cette question sur la PR #{pr_number} :
+A developer asks this question on PR #{pr_number}:
 "{question}"
 
-Voici le diff de la PR :
+Here is the PR diff:
 ---
 {diff_context}
 ---
 
-Reponds directement a la question en te basant sur le code.
-Sois concis et professionnel. Reponds en francais."""
+Answer the question directly, based on the code.
+Be concise and professional. Reply in English."""
 
         analyzer = LLMAnalyzer()
         response = analyzer.analyze(context)
 
         if not response or not response.strip():
-            response = "Analyse effectuee - aucun probleme critique detecte."
+            response = "Analysis complete - no critical issues found."
 
         commenter = GitHubCommenter()
         await commenter.post_single_comment(
@@ -109,29 +109,29 @@ Sois concis et professionnel. Reponds en francais."""
         commenter = GitHubCommenter()
         analyzer = LLMAnalyzer()
 
-        logger.info(f"PR #{pr_number} - debut traitement")
+        logger.info(f"PR #{pr_number} - processing started")
 
         save_review(pr_number=pr_number, repo=repo, status="processing", bugs=0)
 
         diff = await self.extractor.fetch_diff(repo, pr_number)
 
         if self.extractor.is_oversized(diff):
-            logger.warning(f"PR #{pr_number} - diff > {settings.MAX_LINES} lignes refuse")
+            logger.warning(f"PR #{pr_number} - diff > {settings.MAX_LINES} lines, skipped")
             update_review(pr_number=pr_number, repo=repo, status="oversized", bugs=0)
             await commenter.post_single_comment(
-                body=f"🤖 **GitHub Review Agent**\n\n⚠️ Cette PR depasse la limite de **{settings.MAX_LINES} lignes**.",
+                body=f"🤖 **GitHub Review Agent**\n\n⚠️ This PR is larger than the **{settings.MAX_LINES}-line** limit, so it was not reviewed.",
                 pr_id=str(pr_number),
                 repo=repo
             )
             return
 
         hunks = self.extractor.parse_hunks(diff)
-        logger.info(f"PR #{pr_number} - {len(hunks)} fichiers extraits")
+        logger.info(f"PR #{pr_number} - {len(hunks)} files extracted")
 
         if not hunks:
             update_review(pr_number=pr_number, repo=repo, status="analysed", bugs=0)
             await commenter.post_single_comment(
-                body="🤖 **GitHub Review Agent**\n\nAucune modification detectee.",
+                body="🤖 **GitHub Review Agent**\n\nNo code changes found.",
                 pr_id=str(pr_number),
                 repo=repo
             )
@@ -160,7 +160,7 @@ Sois concis et professionnel. Reponds en francais."""
         update_review(pr_number=pr_number, repo=repo, status="analysed", bugs=total_bugs,
                       critical_count=critical_count, warning_count=warning_count)
 
-        logger.info(f"PR #{pr_number} - traitement termine")
+        logger.info(f"PR #{pr_number} - processing finished")
 
         try:
             from app.routers.ws import manager

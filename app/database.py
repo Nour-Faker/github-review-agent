@@ -33,7 +33,7 @@ def init_db():
     );
     """)
 
-    # Valeur par défaut si la table est vide
+    # Default value when the table is empty
     cur.execute("""
         INSERT INTO settings (key, value)
         VALUES ('max_diff_lines', '500')
@@ -44,7 +44,7 @@ def init_db():
     conn.commit()
     cur.close()
     conn.close()
-    logger.info("DB — table reviews prête")
+    logger.info("DB — reviews table ready")
 
 def save_review(pr_number: int, repo: str, status: str = "processing", bugs: int = 0):
     conn = get_connection()

@@ -15,7 +15,7 @@ def login(request: Request, body: LoginRequest):
     if not user or not verify_password(body.password, user["hashed_password"]):
         raise HTTPException(status_code=401, detail="Invalid username or password")
     token = create_access_token({"sub": user["username"], "role": user["role"]})
-    logger.info(f"Login reussi pour {body.username}")
+    logger.info(f"Login succeeded for {body.username}")
     return Token(
         access_token=token,
         token_type="bearer",

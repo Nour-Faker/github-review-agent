@@ -106,7 +106,7 @@ async def test_process_pr_empty_hunks():
 
     mock_comment.assert_called_once()
     comment_body = mock_comment.call_args.kwargs["body"]
-    assert "Aucune modification" in comment_body
+    assert "No code changes found" in comment_body
 
     mock_llm.assert_not_called()
 

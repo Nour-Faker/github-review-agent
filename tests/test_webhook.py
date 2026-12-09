@@ -1,6 +1,6 @@
 """
 test_webhook.py — GitHub Review Agent
-Tests critiques pour WebhookHandler, bot detection, rate limiter, mention handler.
+Key tests for WebhookHandler, bot detection, rate limiter, mention handler.
 Run: pytest tests/ -v --cov=app --cov-report=term-missing
 """
 
@@ -249,13 +249,13 @@ class TestHandleMentionComment:
 
         with patch.object(self.handler.extractor, "fetch_diff", new_callable=AsyncMock, return_value="+line\n" * 600):
             with patch.object(self.handler.extractor, "is_oversized", return_value=True):
-                with patch("app.llm_analyzer.LLMAnalyzer.analyze", return_value="Analyse OK") as mock_analyze:
+                with patch("app.llm_analyzer.LLMAnalyzer.analyze", return_value="Analysis OK") as mock_analyze:
                     with patch("app.commenter.GitHubCommenter.post_single_comment", new_callable=AsyncMock):
                         await self.handler.handle_mention_comment(payload)
 
         # LLM was still called — with fallback context string
         call_args = mock_analyze.call_args[0][0]
-        assert "non disponible" in call_args or "volumineux" in call_args
+        assert "diff unavailable or too large" in call_args
 
     @pytest.mark.asyncio
     async def test_diff_fetch_failure_uses_fallback(self):
@@ -263,7 +263,7 @@ class TestHandleMentionComment:
         payload = make_comment_payload("@ai-reviewer any bugs?")
 
         with patch.object(self.handler.extractor, "fetch_diff", new_callable=AsyncMock, side_effect=Exception("GitHub timeout")):
-            with patch("app.llm_analyzer.LLMAnalyzer.analyze", return_value="Aucun bug détecté."):
+            with patch("app.llm_analyzer.LLMAnalyzer.analyze", return_value="No bugs found."):
                 with patch("app.commenter.GitHubCommenter.post_single_comment", new_callable=AsyncMock) as mock_post:
                     await self.handler.handle_mention_comment(payload)
 
