@@ -1,0 +1,27 @@
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+
+# Build / deploy artifacts
+*.zip
+static/
+.azure/
+
+# Dashboard
+dashboard/node_modules/
+dashboard/build/
+
+# OS
+.DS_Store
+Thumbs.db
