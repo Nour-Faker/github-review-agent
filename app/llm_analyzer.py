@@ -17,13 +17,18 @@ class AnalysisResult:
     confidence: float = 0.5
 
 def _build_client():
+    if settings.LLM_PROVIDER == "github":
+        from openai import OpenAI
+        logger.info("LLMAnalyzer - provider: GitHub Models")
+        return OpenAI(base_url=settings.GITHUB_MODELS_ENDPOINT,
+                      api_key=settings.GITHUB_MODELS_TOKEN), settings.GITHUB_MODEL
     if settings.LLM_PROVIDER == "openai":
         from openai import OpenAI
-        logger.info("LLMAnalyzer — fournisseur: OpenAI")
+        logger.info("LLMAnalyzer - provider: OpenAI")
         return OpenAI(api_key=settings.OPENAI_API_KEY), settings.OPENAI_MODEL
     else:
         from openai import AzureOpenAI
-        logger.info("LLMAnalyzer — fournisseur: Azure OpenAI")
+        logger.info("LLMAnalyzer - provider: Azure OpenAI")
         return AzureOpenAI(
             azure_endpoint=settings.AZURE_OPENAI_ENDPOINT,
             api_key=settings.AZURE_OPENAI_KEY,
@@ -100,7 +105,7 @@ Changes:
                         is_valid=False
                     )
             except Exception as e:
-                if "rate_limit" in str(e):
+                if "rate_limit" in str(e).lower() or "429" in str(e):
                     self.limiter.check_and_wait_retry()
                     time.sleep(2 ** attempt)
                 else:

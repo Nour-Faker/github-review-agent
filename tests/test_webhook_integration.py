@@ -62,3 +62,14 @@ def test_reviews_endpoint():
         response = client.get("/api/reviews", headers=AUTH)
     assert response.status_code == 200
     assert "reviews" in response.json()
+
+
+def test_login_with_correct_password_returns_token():
+    from passlib.hash import bcrypt
+    import app.auth as auth
+    users = {"admin": {"username": "admin", "hashed_password": bcrypt.hash("pw-123"), "role": "admin"}}
+    with patch.dict(auth.USERS, users, clear=True):
+        ok = client.post("/auth/login", json={"username": "admin", "password": "pw-123"})
+        bad = client.post("/auth/login", json={"username": "admin", "password": "wrong"})
+    assert ok.status_code == 200 and ok.json()["access_token"]
+    assert bad.status_code == 401

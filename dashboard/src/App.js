@@ -5,7 +5,9 @@ import {
   Tooltip, ResponsiveContainer, Cell, CartesianGrid
 } from "recharts";
 
-const API = process.env.REACT_APP_API_URL || "http://localhost:8000";
+// In production the API serves this dashboard, so calls go to the same origin.
+const API = process.env.REACT_APP_API_URL
+  ?? (process.env.NODE_ENV === "production" ? "" : "http://localhost:8000");
 const GITHUB = "https://github.com";
 
 const T = {

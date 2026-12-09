@@ -53,11 +53,11 @@ flowchart LR
 | Layer | Technology |
 |---|---|
 | Backend | Python 3.11, FastAPI, httpx, asyncio |
-| AI | Azure OpenAI (GPT-5-mini), or OpenAI via `LLM_PROVIDER` |
+| AI | Azure OpenAI (GPT-5-mini), OpenAI or GitHub Models, set by `LLM_PROVIDER` |
 | Database | PostgreSQL |
 | Security | HMAC-SHA256 webhook verification, JWT login, rate limiting (slowapi) |
 | Frontend | React, Recharts, Axios |
-| DevOps | Docker, Azure, GitHub Actions CI (38 tests) |
+| DevOps | Docker, Render or Azure, GitHub Actions CI (39 tests) |
 
 ## Run it locally
 
@@ -83,7 +83,9 @@ npm start                       # http://localhost:3000
 
 **Connect a repo:** in your repo's *Settings → Webhooks*, add `https://<your-server>/webhook`, content type `application/json`, the same secret as `GITHUB_WEBHOOK_SECRET`, and the *Pull requests* and *Issue comments* events. For local testing, expose port 8000 with a tunnel such as ngrok.
 
-**Docker**
+**Deploy for free:** [DEPLOY.md](DEPLOY.md) walks through hosting it on Render, Neon and GitHub Models with no credit card.
+
+**Docker** (builds the dashboard and the API into one image)
 
 ```bash
 docker build -t github-review-agent .
@@ -98,7 +100,8 @@ All settings come from environment variables. See [`.env.example`](.env.example)
 |---|---|
 | `GITHUB_TOKEN` | Token used to read diffs and post comments |
 | `GITHUB_WEBHOOK_SECRET` | Secret shared with the GitHub webhook |
-| `LLM_PROVIDER` | `azure` (default) or `openai` |
+| `LLM_PROVIDER` | `azure` (default), `openai` or `github` (free GitHub Models) |
+| `GITHUB_MODEL` | Model for GitHub Models, default `openai/gpt-4.1-mini` |
 | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_KEY`, `AZURE_OPENAI_DEPLOYMENT` | Azure OpenAI settings |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | OpenAI settings, if `LLM_PROVIDER=openai` |
 | `DATABASE_URL` | PostgreSQL connection string |
@@ -127,7 +130,7 @@ All settings come from environment variables. See [`.env.example`](.env.example)
 pytest -v
 ```
 
-38 tests cover diff parsing, webhook signature checks, the full review pipeline (with GitHub and the LLM mocked) and API authentication. They run on every push with GitHub Actions.
+39 tests cover diff parsing, webhook signature checks, the full review pipeline (with GitHub and the LLM mocked) and API authentication. They run on every push with GitHub Actions.
 
 ## How the project was run
 

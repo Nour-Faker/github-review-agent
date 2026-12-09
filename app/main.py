@@ -71,7 +71,9 @@ def root():
 async def health():
     import httpx
     from app.database import get_metrics as db_get_metrics
-    result = {"status": "ok", "version": "1.0", "model": os.getenv("AZURE_OPENAI_DEPLOYMENT", "gpt-5-mini"), "dependencies": {}}
+    from app.config import settings
+    result = {"status": "ok", "version": "1.0", "provider": settings.LLM_PROVIDER,
+              "model": settings.llm_model, "dependencies": {}}
     try:
         db_get_metrics()
         result["dependencies"]["database"] = "ok"
@@ -80,8 +82,19 @@ async def health():
         result["status"] = "degraded"
     try:
         async with httpx.AsyncClient(timeout=3.0) as client:
-            await client.get(os.getenv("AZURE_OPENAI_ENDPOINT", "").rstrip("/") + "/")
-        result["dependencies"]["openai"] = "reachable"
+            await client.get(settings.llm_endpoint.rstrip("/") + "/")
+        result["dependencies"]["llm"] = "reachable"
     except Exception:
-        result["dependencies"]["openai"] = "unreachable"
+        result["dependencies"]["llm"] = "unreachable"
     return result
+
+
+# Keep this last: it would otherwise shadow GET routes such as /health.
+@app.get("/{filename}", include_in_schema=False)
+def static_root_file(filename: str):
+    """Serve the dashboard's top-level files (favicon.ico, manifest.json, logos)."""
+    path = (STATIC_DIR / filename).resolve()
+    if STATIC_DIR.exists() and path.parent == STATIC_DIR.resolve() and path.is_file():
+        return FileResponse(str(path))
+    from fastapi import HTTPException
+    raise HTTPException(status_code=404)
